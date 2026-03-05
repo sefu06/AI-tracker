@@ -1,0 +1,13 @@
+{
+    "manifest_version": 3,
+    "name": "CarbonGPT",
+    "version": "0.1.0",
+    "permissions": ["storage", "debugger", "tabs"],
+    "host_permissions": [
+      "https://chatgpt.com/*",
+      "https://chat.openai.com/*",
+      "https://5i2bskukj2.execute-api.us-west-2.amazonaws.com/*"
+    ],
+    "background": { "service_worker": "service_worker.js" },
+    "action": { "default_popup": "popup.html" }
+  }

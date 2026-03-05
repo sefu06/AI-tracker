@@ -1,0 +1,77 @@
+
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: CarbonGPT serverless backend (API Gateway + Lambda + DynamoDB)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 256
+
+Resources:
+  UsageEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CarbonGPT_UsageEvents
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: deviceId
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: deviceId
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+
+  ModelFactorsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: CarbonGPT_ModelFactors
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: model
+          AttributeType: S
+      KeySchema:
+        - AttributeName: model
+          KeyType: HASH
+
+  UsageApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'POST,OPTIONS'"
+        AllowHeaders: "'content-type,x-api-key'"
+        AllowOrigin: "'*'"
+
+  UsageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: usageHandler.handler
+      Environment:
+        Variables:
+          EVENTS_TABLE: !Ref UsageEventsTable
+          FACTORS_TABLE: !Ref ModelFactorsTable
+          DEFAULT_GRID_G_PER_KWH: "200"
+          API_KEY: "change-me"   # simple protection for v1
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsageEventsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ModelFactorsTable
+      Events:
+        PostUsage:
+          Type: Api
+          Properties:
+            RestApiId: !Ref UsageApi
+            Path: /usage
+            Method: post
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for CarbonGPT API
+    Value: !Sub "https://${UsageApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
